@@ -58,7 +58,6 @@ async function sendMetaSubscribe(attribution, eventTime, eventId, telegramUserId
 }
 
 export default async function handler(req, res) {
-  console.log("Lotus Telegram webhook hit", { method: req.method, hasSecretHeader: !!req.headers["x-telegram-bot-api-secret-token"] });
   if (req.method !== "POST") return res.status(405).json({ ok: false, error: "Method not allowed" });
 
   const expectedSecret = process.env.TELEGRAM_WEBHOOK_SECRET;
@@ -69,7 +68,6 @@ export default async function handler(req, res) {
 
   try {
     const update = req.body || {};
-    console.log("Lotus Telegram update received", { update_id: update.update_id ?? null, has_join_request: !!update.chat_join_request });
     if (update.chat_join_request) {
       const request = update.chat_join_request;
       const inviteLink = request.invite_link?.invite_link || null;
@@ -106,7 +104,6 @@ export default async function handler(req, res) {
       const recordId = `${Date.now()}_${request.from?.id || "unknown"}`;
       try {
         await redisCommand(["SET", `lotus:subscriber:${recordId}`, JSON.stringify(subscriber), "EX", 90 * 24 * 60 * 60]);
-        console.log("Lotus Telegram join request saved", { chat_id: subscriber.chat_id, user_id: subscriber.telegram_user_id, click_id: subscriber.click_id });
       } catch (error) {
         console.error("Lotus subscriber Redis save failed:", error?.message || error);
       }
@@ -116,7 +113,7 @@ export default async function handler(req, res) {
       const eventId = `lotus_subscribe_${request.chat?.id || "chat"}_${request.from?.id || "user"}_${request.date || update.update_id || "unknown"}`;
       try {
         const result = await sendMetaSubscribe(attribution || {}, request.date, eventId, request.from?.id);
-        console.log("Lotus Meta CAPI Subscribe sent", {
+        console.log("LOTUS_SUBSCRIBE_EVENT_SENT", {
           event_id: eventId,
           events_received: result.events_received ?? null,
           attribution_found: !!attribution?.click_id
@@ -125,7 +122,6 @@ export default async function handler(req, res) {
         console.error("Lotus Meta CAPI Subscribe failed:", error?.message || error);
       }
     } else {
-      console.log("Lotus Telegram webhook: update did not contain chat_join_request");
     }
     return res.status(200).json({ ok: true });
   } catch (error) {
