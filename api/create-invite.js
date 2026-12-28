@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 
 export default async function handler(req, res) {
+  console.log("Lotus create-invite request", { method: req.method });
   if (req.method !== "POST") {
     return res.status(405).json({ ok: false, error: "Method not allowed" });
   }
@@ -11,10 +12,12 @@ export default async function handler(req, res) {
   const redisToken = process.env.KV_REST_API_TOKEN;
 
   if (!token || !chatId) {
-    return res.status(500).json({ ok: false, error: "Telegram bot settings are missing" });
+    console.error("Lotus create-invite missing Telegram environment", { hasBotToken: !!token, hasChatId: !!chatId });
+    return res.status(500).json({ ok: false, error: "Telegram settings missing: check TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID in Vercel" });
   }
   if (!redisUrl || !redisToken) {
-    return res.status(500).json({ ok: false, error: "Redis settings are missing" });
+    console.error("Lotus create-invite missing Redis environment", { hasRedisUrl: !!redisUrl, hasRedisToken: !!redisToken });
+    return res.status(500).json({ ok: false, error: "Redis settings missing: check KV_REST_API_URL and KV_REST_API_TOKEN in Vercel" });
   }
 
   const clean = (value, max = 200) => {
@@ -56,6 +59,7 @@ export default async function handler(req, res) {
       })
     });
     const telegramData = await telegramResponse.json();
+    console.log("Lotus Telegram createChatInviteLink response", { ok: telegramData.ok, description: telegramData.description || null });
     if (!telegramResponse.ok || !telegramData.ok || !telegramData.result?.invite_link) {
       console.error("Lotus Telegram invite creation failed", telegramData);
       return res.status(502).json({ ok: false, error: telegramData.description || "Telegram invite creation failed" });
@@ -77,14 +81,16 @@ export default async function handler(req, res) {
       ])
     });
     const redisData = await redisResponse.json();
+    console.log("Lotus invite attribution Redis save", { ok: redisResponse.ok && !redisData.error });
     if (!redisResponse.ok || redisData.error) {
       console.error("Lotus Redis mapping save failed", redisData);
       return res.status(502).json({ ok: false, error: "Could not save invite attribution" });
     }
 
+    console.log("Lotus invite created successfully", { click_id: clickId });
     return res.status(200).json({ ok: true, invite_link: inviteLink, click_id: clickId });
   } catch (error) {
-    console.error("Lotus create-invite error:", error);
+    console.error("Lotus create-invite error:", error?.stack || error?.message || error);
     return res.status(500).json({ ok: false, error: "Server error" });
   }
 }
