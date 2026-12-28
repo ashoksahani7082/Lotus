@@ -76,9 +76,13 @@ export default async function handler(req, res) {
       let attribution = null;
 
       if (inviteLink) {
-        const raw = await redisCommand(["GET", `lotus:invite:${inviteLink}`]);
-        if (raw) {
-          try { attribution = JSON.parse(raw); } catch { attribution = null; }
+        try {
+          const raw = await redisCommand(["GET", `lotus:invite:${inviteLink}`]);
+          if (raw) {
+            try { attribution = JSON.parse(raw); } catch { attribution = null; }
+          }
+        } catch (error) {
+          console.error("Lotus attribution lookup failed; continuing Subscribe event without attribution:", error?.message || error);
         }
       }
 
@@ -100,7 +104,12 @@ export default async function handler(req, res) {
       };
 
       const recordId = `${Date.now()}_${request.from?.id || "unknown"}`;
-      await redisCommand(["SET", `lotus:subscriber:${recordId}`, JSON.stringify(subscriber), "EX", 90 * 24 * 60 * 60]);
+      try {
+        await redisCommand(["SET", `lotus:subscriber:${recordId}`, JSON.stringify(subscriber), "EX", 90 * 24 * 60 * 60]);
+        console.log("Lotus Telegram join request saved", { chat_id: subscriber.chat_id, user_id: subscriber.telegram_user_id, click_id: subscriber.click_id });
+      } catch (error) {
+        console.error("Lotus subscriber Redis save failed:", error?.message || error);
+      }
 
       // Fire Subscribe for every received Telegram join request, even if invite attribution is unavailable.
       // Use a stable event_id so Meta can deduplicate retries of the same Telegram update.
@@ -115,7 +124,6 @@ export default async function handler(req, res) {
       } catch (error) {
         console.error("Lotus Meta CAPI Subscribe failed:", error?.message || error);
       }
-      console.log("Lotus Telegram join request saved", { chat_id: subscriber.chat_id, user_id: subscriber.telegram_user_id, click_id: subscriber.click_id });
     } else {
       console.log("Lotus Telegram webhook: update did not contain chat_join_request");
     }
