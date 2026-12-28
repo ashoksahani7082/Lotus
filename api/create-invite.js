@@ -1,7 +1,6 @@
 import crypto from "node:crypto";
 
 export default async function handler(req, res) {
-  console.log("Lotus create-invite request", { method: req.method });
   if (req.method !== "POST") {
     return res.status(405).json({ ok: false, error: "Method not allowed" });
   }
@@ -59,7 +58,6 @@ export default async function handler(req, res) {
       })
     });
     const telegramData = await telegramResponse.json();
-    console.log("Lotus Telegram createChatInviteLink response", { ok: telegramData.ok, description: telegramData.description || null });
     if (!telegramResponse.ok || !telegramData.ok || !telegramData.result?.invite_link) {
       console.error("Lotus Telegram invite creation failed", telegramData);
       return res.status(502).json({ ok: false, error: telegramData.description || "Telegram invite creation failed" });
@@ -81,13 +79,12 @@ export default async function handler(req, res) {
       ])
     });
     const redisData = await redisResponse.json();
-    console.log("Lotus invite attribution Redis save", { ok: redisResponse.ok && !redisData.error });
     if (!redisResponse.ok || redisData.error) {
       console.error("Lotus Redis mapping save failed", redisData);
       return res.status(502).json({ ok: false, error: "Could not save invite attribution" });
     }
 
-    console.log("Lotus invite created successfully", { click_id: clickId });
+    console.log("LOTUS_INVITE_GENERATED", { click_id: clickId });
     return res.status(200).json({ ok: true, invite_link: inviteLink, click_id: clickId });
   } catch (error) {
     console.error("Lotus create-invite error:", error?.stack || error?.message || error);
