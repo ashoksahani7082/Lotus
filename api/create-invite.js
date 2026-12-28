@@ -84,7 +84,7 @@ export default async function handler(req, res) {
       return res.status(502).json({ ok: false, error: "Could not save invite attribution" });
     }
 
-    console.log("LOTUS_INVITE_GENERATED", { click_id: clickId });
+    console.log("LOTUS_INVITE_GENERATED", { click_id: clickId, fbclid: attribution.fbclid || null, traffic_source: attribution.fbclid ? "facebook_click" : "unattributed" });
     return res.status(200).json({ ok: true, invite_link: inviteLink, click_id: clickId });
   } catch (error) {
     console.error("Lotus create-invite error:", error?.stack || error?.message || error);
