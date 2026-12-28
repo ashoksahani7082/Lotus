@@ -58,15 +58,18 @@ async function sendMetaSubscribe(attribution, eventTime, eventId, telegramUserId
 }
 
 export default async function handler(req, res) {
+  console.log("Lotus Telegram webhook hit", { method: req.method, hasSecretHeader: !!req.headers["x-telegram-bot-api-secret-token"] });
   if (req.method !== "POST") return res.status(405).json({ ok: false, error: "Method not allowed" });
 
   const expectedSecret = process.env.TELEGRAM_WEBHOOK_SECRET;
   if (!validSecret(req.headers["x-telegram-bot-api-secret-token"], expectedSecret)) {
+    console.error("Lotus Telegram webhook rejected: secret mismatch or missing TELEGRAM_WEBHOOK_SECRET");
     return res.status(401).json({ ok: false, error: "Unauthorized webhook" });
   }
 
   try {
     const update = req.body || {};
+    console.log("Lotus Telegram update received", { update_id: update.update_id ?? null, has_join_request: !!update.chat_join_request });
     if (update.chat_join_request) {
       const request = update.chat_join_request;
       const inviteLink = request.invite_link?.invite_link || null;
@@ -99,16 +102,22 @@ export default async function handler(req, res) {
       const recordId = `${Date.now()}_${request.from?.id || "unknown"}`;
       await redisCommand(["SET", `lotus:subscriber:${recordId}`, JSON.stringify(subscriber), "EX", 90 * 24 * 60 * 60]);
 
-      if (attribution?.click_id) {
-        const eventId = `lotus_subscriber_${attribution.click_id}`;
-        try {
-          const result = await sendMetaSubscribe(attribution, request.date, eventId, request.from?.id);
-          console.log("Lotus Meta CAPI Subscribe sent", { event_id: eventId, events_received: result.events_received ?? null });
-        } catch (error) {
-          console.error("Lotus Meta CAPI Subscribe failed:", error.message);
-        }
+      // Fire Subscribe for every received Telegram join request, even if invite attribution is unavailable.
+      // Use a stable event_id so Meta can deduplicate retries of the same Telegram update.
+      const eventId = `lotus_subscribe_${request.chat?.id || "chat"}_${request.from?.id || "user"}_${request.date || update.update_id || "unknown"}`;
+      try {
+        const result = await sendMetaSubscribe(attribution || {}, request.date, eventId, request.from?.id);
+        console.log("Lotus Meta CAPI Subscribe sent", {
+          event_id: eventId,
+          events_received: result.events_received ?? null,
+          attribution_found: !!attribution?.click_id
+        });
+      } catch (error) {
+        console.error("Lotus Meta CAPI Subscribe failed:", error?.message || error);
       }
       console.log("Lotus Telegram join request saved", { chat_id: subscriber.chat_id, user_id: subscriber.telegram_user_id, click_id: subscriber.click_id });
+    } else {
+      console.log("Lotus Telegram webhook: update did not contain chat_join_request");
     }
     return res.status(200).json({ ok: true });
   } catch (error) {
