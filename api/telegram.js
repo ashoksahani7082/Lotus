@@ -116,7 +116,10 @@ export default async function handler(req, res) {
         console.log("LOTUS_SUBSCRIBE_EVENT_SENT", {
           event_id: eventId,
           events_received: result.events_received ?? null,
-          attribution_found: !!attribution?.click_id
+          attribution_found: !!attribution?.click_id,
+          click_id: attribution?.click_id || null,
+          fbclid: attribution?.fbclid || null,
+          traffic_source: attribution?.fbclid ? "facebook_click" : "unattributed"
         });
       } catch (error) {
         console.error("Lotus Meta CAPI Subscribe failed:", error?.message || error);
