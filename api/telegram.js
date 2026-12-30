@@ -23,7 +23,7 @@ function validSecret(received, expected) {
 
 async function sendMetaSubscribe(attribution, eventTime, eventId, telegramUserId) {
   const accessToken = process.env.META_CAPI_ACCESS_TOKEN;
-  const pixelId = "2126703098121806";
+  const pixelId = "2292436894650089";
   const apiVersion = process.env.META_GRAPH_API_VERSION || "v24.0";
   if (!accessToken) throw new Error("META_CAPI_ACCESS_TOKEN is not configured");
 
