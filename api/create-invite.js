@@ -27,7 +27,7 @@ export default async function handler(req, res) {
 
   try {
     const body = req.body || {};
-    const selectedPixel = "2126703098121806";
+    const selectedPixel = "2292436894650089";
     const clickId = crypto.randomUUID().replaceAll("-", "");
     const linkName = `lotus_${clickId.slice(0, 24)}`;
     const attribution = {
